@@ -11,6 +11,7 @@ from drive.parser.callbacks import CheckInputExist
 from drive.utilities.testing import run_integration_test
 from drive.utilities.functions import list_plugins, pull_network_enrichment
 from drive.utilities.pull_segments import pull_network_segments
+from drive.utilities.circos_plot import run_circos_plot
 
 
 def generate_cmd_parser() -> argparse.ArgumentParser:
@@ -54,6 +55,79 @@ def generate_cmd_parser() -> argparse.ArgumentParser:
         default="drive.log",
         type=str,
         help="Name for the log output file. (default: %(default)s)",
+    )
+
+    ibd_common_parser = argparse.ArgumentParser(
+        formatter_class=RichHelpFormatter, add_help=False
+    )
+
+    ibd_group = ibd_common_parser.add_argument_group(
+        "IBD segment filtering",
+        description="parameters controlling how pairwise IBD segments are loaded and filtered",
+    )
+
+    ibd_group.add_argument(
+        "--ibd",
+        "--ibd-file",
+        dest="ibd_file",
+        type=Path,
+        required=True,
+        action=CheckInputExist,
+        help="Path to the pairwise IBD segment file.",
+    )
+
+    ibd_group.add_argument(
+        "-t",
+        "--target",
+        type=str,
+        required=True,
+        help="Target region or position, chr:start-end or chr:pos",
+    )
+
+    ibd_group.add_argument(
+        "-f",
+        "--format",
+        default="hapibd",
+        type=str,
+        choices=["hapibd", "ilash", "germline", "rapid"],
+        help="IBD program used to detect segments. (default: %(default)s)",
+    )
+
+    ibd_group.add_argument(
+        "-m",
+        "--min-cm",
+        default=3.0,
+        type=float,
+        help="Minimum centimorgan threshold. Set below 3 to display [0, 3) grey chords. (default: %(default)s)",
+    )
+
+    ibd_group.add_argument(
+        "--segment-overlap",
+        default="contains",
+        choices=["contains", "overlaps"],
+        type=str,
+        help="Indicates if the segment contains the whole target region or overlaps it. (default: %(default)s)",
+    )
+
+    ibd_group.add_argument(
+        "--threads",
+        default=5,
+        type=int,
+        help="Number of threads to use during DuckDB filtering. (default: %(default)s)",
+    )
+
+    ibd_group.add_argument(
+        "--max-memory",
+        default=None,
+        type=str,
+        help="Maximum memory limit for DuckDB to use during IBD segment filtering (e.g. '10GB', '500MB'). (default: %(default)s)",
+    )
+
+    ibd_group.add_argument(
+        "--temp-dir",
+        default=None,
+        type=Path,
+        help="Directory where DuckDB can spill data to disk if the memory limit is exceeded. (default: %(default)s)",
     )
 
     # This first section will handle all of the arguments for the
@@ -664,5 +738,90 @@ def generate_cmd_parser() -> argparse.ArgumentParser:
     )
 
     pull_segments_parser.set_defaults(func=pull_network_segments)
+
+    circos_plot_parser = utility_cmd_subparser.add_parser(
+        name="circos-plot",
+        help="generate a circos plot of phase-matched pairwise IBD segments for a network",
+        formatter_class=RichHelpFormatter,
+        parents=[common_parser, ibd_common_parser],
+        description="circos-plot",
+    )
+
+    circos_plot_parser.add_argument(
+        "-n",
+        "--network-id",
+        type=str,
+        required=True,
+        help="Network ID (clstID) to visualize from the DRIVE results file.",
+    )
+
+    circos_plot_parser.add_argument(
+        "-i",
+        "--input",
+        "--drive-file",
+        dest="drive_file",
+        type=Path,
+        required=True,
+        action=CheckInputExist,
+        help="Path to the DRIVE results file (*.drive_networks.txt or *.gz).",
+    )
+
+    circos_plot_parser.add_argument(
+        "-o",
+        "--output",
+        type=Path,
+        required=True,
+        help="Output file path for the circos plot (format inferred from extension, e.g. .png, .svg, .pdf).",
+    )
+
+    circos_status_group = circos_plot_parser.add_argument_group(
+        "case/control status",
+        description="optional sources to color outer individual blocks (defaults to light grey if omitted)",
+    )
+
+    circos_status_group.add_argument(
+        "--case-col",
+        type=str,
+        default=None,
+        help="Column name in the DRIVE results file listing case IDs (e.g. NS_324.11_cases_in_network). Cannot be combined with --phenotype-file.",
+    )
+
+    circos_status_group.add_argument(
+        "--exclude-col",
+        type=str,
+        default=None,
+        help="Optional column name in the DRIVE results file listing excluded IDs. If omitted while --case-col ends with '_cases_in_network', the companion '_excluded_in_network' column is auto-detected. Cannot be combined with --phenotype-file.",
+    )
+
+    circos_status_group.add_argument(
+        "--phenotype-file",
+        type=Path,
+        default=None,
+        action=CheckInputExist,
+        help="External tab-separated phenotype file (ID column + binary phenotype column(s): 1=case, 0=control, -1/NA=excluded). Cannot be combined with --case-col or --exclude-col.",
+    )
+
+    circos_status_group.add_argument(
+        "--phenotype-name",
+        type=str,
+        default=None,
+        help="Phenotype column name to use when --phenotype-file contains multiple phenotype columns.",
+    )
+
+    circos_plot_parser.add_argument(
+        "--title",
+        type=str,
+        default=None,
+        help="Optional title displayed above the circos plot. Defaults to 'Network <id> IBD Segments'.",
+    )
+
+    circos_plot_parser.add_argument(
+        "--dpi",
+        type=int,
+        default=300,
+        help="Output resolution in DPI for raster image formats. (default: %(default)s)",
+    )
+
+    circos_plot_parser.set_defaults(func=run_circos_plot)
 
     return parser

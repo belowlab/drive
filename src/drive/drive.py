@@ -26,6 +26,9 @@ def main() -> None:
             args.output, args.log_filename, args.verbose, args.log_to_console
         )
     else:
+        # Ensure the output parent directory exists before configuring the log file
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+
         # add logic to check if the log file already exists and then we can add a
         # random identifier to the name to make it unique
 

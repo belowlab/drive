@@ -5,7 +5,7 @@ from drive.network.factory import factory_register
 from drive.network.models import Network_Interface, RuntimeState
 from drive.parser.phenotype_descriptions_parser import PhecodesMapper
 from log import CustomLogger
-from numpy import float64
+from numpy import float64, isnan
 from scipy.stats import binomtest, mannwhitneyu
 
 logger = CustomLogger.get_logger(__name__)
@@ -59,6 +59,12 @@ class Pvalues:
                 network_values, cohort_values, alternative=alternative
             )
             pvalue = float64(result.pvalue)
+            if isnan(pvalue):
+                logger.warning(
+                    f"Network {network_id} for phenotype {phenotype} produced a NaN p-value "
+                    f"(likely identical values across samples). Returning p-value of 1.0"
+                )
+                return float64(1.0)
             logger.debug(
                 f"pvalue for continuous phenotype {phenotype} in network {network_id} = {pvalue}"
             )

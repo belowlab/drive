@@ -1,6 +1,6 @@
 [project]
 name = "drive-ibd"
-version = "3.2.0b2"
+version = "3.2.0b3"
 description = "Python CLI using graph theory to identify networks of individuals who share IBD segments overlapping loci of interest"
 authors = [
   { name = "James Baker", email = "james.baker@vanderbilt.edu" },
@@ -24,6 +24,7 @@ dependencies = [
   "duckdb>=1.4.2",
   "scipy>=1.13.1",
   "pyarrow>=21.0.0",
+  "pycirclize>=1.10.1",
 ]
 readme = "README.md"
 keywords = ["python", "genetics", "identity by descent", "relatedness"]

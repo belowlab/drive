@@ -55,7 +55,8 @@ def test_SQL_statment_sample_query_and_overlaps(make_query_statement) -> None:
             '{make_query_statement}',
             delim='\t',
             header=False,
-            columns={{
+            names=['column0', 'column1', 'column2', 'column3', 'column4', 'column5', 'column6', 'column7'],
+            types={{
                 'column0':'VARCHAR',
                 'column1':'VARCHAR',
                 'column2':'VARCHAR',
@@ -116,7 +117,8 @@ def test_SQL_statment_sample_query_and_contains(make_query_statement) -> None:
             '{make_query_statement}',
             delim='\t',
             header=False,
-            columns={{
+            names=['column0', 'column1', 'column2', 'column3', 'column4', 'column5', 'column6', 'column7'],
+            types={{
                 'column0':'VARCHAR',
                 'column1':'VARCHAR',
                 'column2':'VARCHAR',
@@ -173,7 +175,8 @@ def test_SQL_statment_no_sample_query_and_overlaps(make_query_statement) -> None
             '{make_query_statement}',
             delim='\t',
             header=False,
-            columns={{
+            names=['column0', 'column1', 'column2', 'column3', 'column4', 'column5', 'column6', 'column7'],
+            types={{
                 'column0':'VARCHAR',
                 'column1':'VARCHAR',
                 'column2':'VARCHAR',
@@ -233,7 +236,8 @@ def test_SQL_statment_no_sample_query_and_contains(make_query_statement) -> None
             '{make_query_statement}',
             delim='\t',
             header=False,
-            columns={{
+            names=['column0', 'column1', 'column2', 'column3', 'column4', 'column5', 'column6', 'column7'],
+            types={{
                 'column0':'VARCHAR',
                 'column1':'VARCHAR',
                 'column2':'VARCHAR',

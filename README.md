@@ -38,7 +38,7 @@ docker exec -it --rm drive --version drive-image-tag
 singularity exec singularity-drive-image.sif drive --version
 ```
 
-You should see v3.1.0 (The project version is always listed in the pyproject.toml under the section "version" as well). If the version is older than 3.0 then something went wrong with the install (unless you intentionally installed an old version). Older versions of DRIVE before 3.0.0 will break the integrated testing framework because the command structure of the CLI was different. If you still wish to run the test with an older version then look at the section of the documentation called "Command to test legacy versions of DRIVE (before v3.0.0)". It is recommended that users always check the version number after installing DRIVE before they attempt to run any test data or their own data.
+You should see v3.2.0b3 (The project version is always listed in the pyproject.toml under the section "version" as well). If the version is older than 3.0 then something went wrong with the install (unless you intentionally installed an old version). Older versions of DRIVE before 3.0.0 will break the integrated testing framework because the command structure of the CLI was different. If you still wish to run the test with an older version then look at the section of the documentation called "Command to test legacy versions of DRIVE (before v3.0.0)". It is recommended that users always check the version number after installing DRIVE before they attempt to run any test data or their own data.
 
 ## Installing DRIVE
 
@@ -175,6 +175,53 @@ drive utilities pull-enrichment \
 * `--networks-file`: Text file with network IDs (one per line).
 * `--results-file`: Path to the DRIVE results file or a directory containing DRIVE results.
 * `-o, --output`: Output file path. Default: `enrichment_pvalues.txt`.
+
+---
+
+### Generating Network Circos Plots (`circos-plot`)
+
+The `circos-plot` utility creates a circos plot for a single network of interest using phase-matched pairwise IBD segments. Outer blocks represent individual IDs colored by case/control status (`case` = magenta, `control` = light grey, `excluded` = amber, `unknown` = light grey), and chords are colored by segment length (`[0, 3)` cM = grey, `[3, 10)` cM = red, `[10, inf)` cM = blue).
+
+**Color using columns from the DRIVE results file:**
+```bash
+drive utilities circos-plot \
+  -n 7 \
+  -i results.drive_networks.txt \
+  --ibd raw_segments.ibd.gz \
+  -t 20:4666882-4682236 \
+  --case-col NS_324.11_cases_in_network \
+  --exclude-col NS_324.11_excluded_in_network \
+  -o network_7_circos.png
+```
+
+**Color using an external phenotype file (unphased IDs):**
+```bash
+drive utilities circos-plot \
+  -n 0 \
+  -i results.drive_networks.txt \
+  --ibd raw_segments.ibd.gz \
+  -t 20:4666882-4682236 \
+  --phenotype-file phenotypes.tsv \
+  --phenotype-name traitA \
+  -m 0 \
+  -o network_0_circos.svg
+```
+
+*Key Options:*
+* `-n, --network-id`: Network ID (`clstID`) to plot from the DRIVE results file.
+* `-i, --input, --drive-file`: Path to the DRIVE results file (`*.drive_networks.txt` or `.gz`).
+* `--ibd, --ibd-file`: Path to the raw pairwise IBD segments file.
+* `-t, --target`: Target locus (`chr:start-end` or `chr:pos`).
+* `-f, --format`: IBD program format (`hapibd`, `ilash`, `germline`, `rapid`). Default: `hapibd`.
+* `-m, --min-cm`: Minimum centimorgan threshold. Default: `3.0` (set below `3`, e.g. `0` or `2`, to include `[0, 3)` grey chords).
+* `--segment-overlap`: Overlap filter condition (`contains` or `overlaps`). Default: `contains`.
+* `--case-col`: Case ID column in the DRIVE results file (auto-detects companion `*_excluded_in_network` if `--exclude-col` is omitted).
+* `--exclude-col`: Optional excluded ID column in the DRIVE results file.
+* `--phenotype-file`: External tab-separated phenotype file (`1` = case, `0` = control, `-1`/`NA` = excluded). Cannot be combined with `--case-col`/`--exclude-col`.
+* `--phenotype-name`: Phenotype column to use when `--phenotype-file` has multiple phenotypes.
+* `--title`: Optional plot title.
+* `--dpi`: Output resolution for raster formats. Default: `300`.
+* `-o, --output`: Output image path (format inferred from suffix, e.g. `.png`, `.svg`, `.pdf`).
 
 ## Reporting issues
 
