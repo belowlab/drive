@@ -4,7 +4,10 @@ from pathlib import Path
 from log import CustomLogger
 import duckdb
 import sys
-from drive.models import IbdFileIndices
+from drive.helper_funcs import split_target_string
+from drive.models import IbdFileIndices, create_indices
+from .duckdb_template_strings import DuckdbTemplate
+from .loci_filters import DuckDBFilter
 
 logger = CustomLogger.get_logger(__name__)
 
@@ -174,7 +177,7 @@ def filter_ibd_file(
             f"Encountered the following exception while trying to run the following query:\nQUERY:\n{sql_query}\n.EXCEPTION:{e}\n"
         )
         sys.exit(1)
-    filtered_df.sort(by=indices.end_indx)
+    filtered_df = filtered_df.sort(by=indices.end_indx)
 
     samples_with_segments = _get_unique_id_count(
         filtered_df, indices.id1_indx, indices.id2_indx
@@ -195,10 +198,9 @@ def filter_ibd_file(
     logger.verbose("Creating ids for each each haplotype")
 
     filtered_df = _add_haplotype_id(data=filtered_df, indices=indices)
-    # Now that we have the haplotype ids we can drop other columns
-    filtered_df.drop([indices.hap1_indx, indices.hap2_indx]).filter(
-        pl.col("hapid1") != pl.col("hapid2")
-    ).unique()
+    # Drop identical-haplotype rows (e.g. ind.1-ind.1) and exact duplicates,
+    # keeping distinct ind.1-ind.2 pairs and raw hap columns for downstream callers.
+    filtered_df = filtered_df.filter(pl.col("hapid1") != pl.col("hapid2")).unique()
 
     logger.verbose(
         f"identified {_get_unique_id_count(filtered_df, 'hapid1', 'hapid2')} haplotypes in the cohort"
@@ -215,3 +217,93 @@ def filter_ibd_file(
     )
 
     return filtered_df
+
+
+def filter_segments_by_haplotypes(
+    segments_df: pl.DataFrame, haplotypes: set[str] | list[str]
+) -> pl.DataFrame:
+    """Filter pairwise IBD segments to those where both haplotypes belong to a set.
+
+    Parameters
+    ----------
+    segments_df : pl.DataFrame
+        DataFrame containing ``hapid1`` and ``hapid2`` columns produced by
+        ``filter_ibd_file``.
+    haplotypes : set[str] | list[str]
+        Phased haplotype IDs belonging to the network of interest.
+
+    Returns
+    -------
+    pl.DataFrame
+        Subset of ``segments_df`` where both ``hapid1`` and ``hapid2`` are in
+        ``haplotypes``.
+    """
+    return segments_df.filter(
+        pl.col("hapid1").is_in(haplotypes) & pl.col("hapid2").is_in(haplotypes)
+    )
+
+
+def load_ibd_segments_for_target(
+    ibd_file: Path,
+    target: str,
+    format_name: str,
+    min_cm: float,
+    segment_overlap: str,
+    threads: int,
+    keep_ids: set[str] | list[str] | None = None,
+    max_memory: str | None = None,
+    temp_dir: Path | str | None = None,
+) -> tuple[pl.DataFrame, IbdFileIndices]:
+    """Load and filter pairwise IBD segments overlapping or containing a target locus.
+
+    Parameters
+    ----------
+    ibd_file : Path
+        Path to the raw pairwise IBD segment file.
+    target : str
+        Target region or position (``chr:start-end`` or ``chr:pos``).
+    format_name : str
+        IBD program format (``hapibd``, ``ilash``, ``germline``, or ``rapid``).
+    min_cm : float
+        Minimum segment length threshold in centimorgans.
+    segment_overlap : str
+        Overlap mode (``contains`` or ``overlaps``).
+    threads : int
+        Number of threads for DuckDB to use.
+    keep_ids : set[str] | list[str] | None, default None
+        Optional collection of individual IDs to restrict segments to.
+    max_memory : str | None, default None
+        Optional DuckDB memory limit (e.g. ``'10GB'``).
+    temp_dir : Path | str | None, default None
+        Optional directory for DuckDB disk spilling.
+
+    Returns
+    -------
+    tuple[pl.DataFrame, IbdFileIndices]
+        Tuple of the filtered IBD segments DataFrame (including ``hapid1`` and
+        ``hapid2`` columns) and the column index mapping for ``format_name``.
+    """
+    indices = create_indices(format_name.lower())
+    target_gene = split_target_string(target)
+    segment_filter = DuckDBFilter(indices, target_gene, segment_overlap)
+
+    has_sample_filter = bool(keep_ids)
+    keep_df = pl.DataFrame({"IDs": sorted(keep_ids)}) if keep_ids else pl.DataFrame()
+
+    sql_query = DuckdbTemplate(
+        ibd_segment_file=ibd_file,
+        filterObj=segment_filter,
+        indices=indices,
+        min_cm=min_cm,
+    ).get_network_filter(add_sample_filter=has_sample_filter)
+
+    filtered_ibd_df = filter_ibd_file(
+        sql_query=sql_query,
+        thread_count=threads,
+        keep_df=keep_df,
+        indices=indices,
+        max_memory=max_memory,
+        temp_dir=temp_dir,
+    )
+
+    return filtered_ibd_df, indices
