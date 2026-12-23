@@ -1,50 +1,38 @@
-FROM debian:bookworm-slim AS build-container
-# FROM python:3.11-slim-bookworm AS build-container
+FROM python:3.14-slim-bookworm AS build-container
 
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# ENV PDM_CHECK_UPDATE=false
-# RUN pip install pdm==2.24.0
-# changing the working directory to be app
-WORKDIR /app/
+WORKDIR /app
 
-# We need to install curl
-RUN apt-get update \
-  && apt-get install -y curl python3.11 python3.11-venv git\
-  && rm -rf /var/lib/apt/lists/* 
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    MPLBACKEND=Agg \
+    MPLCONFIGDIR=/tmp/matplotlib
 
+# Install dependencies first for better Docker layer caching
+COPY pyproject.toml uv.lock /app/
+RUN uv sync --locked --no-dev --no-install-project
 
-# Copy the requirements file into the container
+# Copy project source and install drive-ibd into /app/.venv
 COPY ./src /app/src
 COPY ./tests /app/tests
-COPY ./pyproject.toml /app/pyproject.toml
-COPY ./pdm.lock /app/pdm.lock
 COPY LICENSE /app/LICENSE
 COPY ./README.md /app/README.md
 
-RUN curl -sSL https://pdm-project.org/install-pdm.py | python3.11 - 
+RUN uv sync --locked --no-dev --no-editable
+RUN uv run --no-sync drive utilities test
 
-ENV PATH=/root/.local/bin:$PATH
-# # # # disable update check
-ENV PDM_CHECK_UPDATE=false
-#
-# # Now we can create the runtime container and just copy the virtualenv to this container
-RUN pdm install --check --prod --no-editable -v 
-RUN pdm run drive utilities test
-# RUN pdm run pytest -v tests/test_integration.py
-
-# # Now we can create the runtime container and just copy the virtualenv to this container
-FROM debian:bookworm-slim AS runtime-container
-
-RUN apt-get update \
-  && apt-get install -y python3.11 python3-venv \
-  && rm -rf /var/lib/apt/lists/* 
+FROM python:3.14-slim-bookworm AS runtime-container
 
 LABEL maintainer="belowlab"
-LABEL version="3.0.2"
+LABEL version="3.2.0b3"
 
-# # Copy and activate the virtualenv
-COPY --from=build-container /app/.venv/ /app/.venv
+WORKDIR /app
+
+COPY --from=build-container /app/.venv /app/.venv
 COPY --from=build-container /app/LICENSE /app/LICENSE
 COPY --from=build-container /app/tests /app/tests
 
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PATH="/app/.venv/bin:$PATH" \
+    MPLBACKEND=Agg \
+    MPLCONFIGDIR=/tmp/matplotlib

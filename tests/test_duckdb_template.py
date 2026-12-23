@@ -37,6 +37,7 @@ def normalize_sql(sql: str) -> str:
     return re.sub(r"\s+", " ", sql).strip()
 
 
+@pytest.mark.unit
 def test_SQL_statment_sample_query_and_overlaps(make_query_statement) -> None:
     """Test the SQL statement that is provided by the DuckdbTemplate when you
     choose to filter for samples and use the 'overlaps' option for
@@ -99,6 +100,7 @@ def test_SQL_statment_sample_query_and_overlaps(make_query_statement) -> None:
     ), f"Expected the query string to be\n{normalized_expected_query}\nInstead found the query\n{normalized_generated_query}\n"
 
 
+@pytest.mark.unit
 def test_SQL_statment_sample_query_and_contains(make_query_statement) -> None:
     """Test the SQL statement that is provided by the DuckdbTemplate when you
     choose to filter for samples and use the 'contains' option for
@@ -157,6 +159,7 @@ def test_SQL_statment_sample_query_and_contains(make_query_statement) -> None:
     ), f"Expected the query string to be\n{normalized_expected_query}\nInstead found the query\n{normalized_generated_query}\n"
 
 
+@pytest.mark.unit
 def test_SQL_statment_no_sample_query_and_overlaps(make_query_statement) -> None:
     """Test the SQL statement that is provided by the DuckdbTemplate when you
     choose to filter for samples and use the 'contains' option for
@@ -218,6 +221,7 @@ def test_SQL_statment_no_sample_query_and_overlaps(make_query_statement) -> None
     ), f"Expected the query string to be\n{normalized_expected_query}\nInstead found the query\n{normalized_generated_query}\n"
 
 
+@pytest.mark.unit
 def test_SQL_statment_no_sample_query_and_contains(make_query_statement) -> None:
     """Test the SQL statement that is provided by the DuckdbTemplate when you
     choose to filter for samples and use the 'contains' option for
