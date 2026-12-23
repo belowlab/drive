@@ -10,14 +10,14 @@ jobs:
       fail-fast: false
       matrix:
         experimental: [true]
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     permissions:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -35,3 +35,12 @@ jobs:
 
       - name: run integration test from driver
         run: drive utilities test
+
+      - name: run circos plot integration tests
+        run: pytest tests/test_circos_plot.py -m integtest
+
+      - name: run pull network segments integration tests
+        run: pytest tests/test_pull_network_segments.py -m integtest
+
+      - name: run unit tests with pytest
+        run: pytest -m unit --ignore=tests/test_ibd_file_reader_benchmark.py --ignore=tests/test_phenotype_file_parser.py
